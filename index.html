@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ViewPair · 机位校对</title>
+<style>
+:root{--ink:#20231f;--paper:#f4f3ef;--line:#d9d9d2;--muted:#636762;--orange:#af4119;--accent:#e5652e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit}button,.pick{color:inherit;cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:7px;padding:9px 13px;transition:background .15s}
+button:hover,.pick:hover,.pick.over{background:#e6e5df}
+button:focus-visible,.pick:focus-within,input:focus-visible,canvas:focus-visible{outline:3px solid #ee793e;outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}button.primary{background:var(--ink);color:white;border-color:var(--ink)}
+button.primary:hover{background:#40463f}
+header,section,footer,.row,.tools,.legend{display:flex;align-items:center;gap:10px}
+header,main,footer{width:min(1360px,94%);margin:auto}
+header,footer,.row{justify-content:space-between}
+header{min-height:76px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:730;letter-spacing:-.8px}
+.brand b{font-weight:500;font-size:14px;letter-spacing:.08em;border-left:1px solid var(--line);padding-left:13px;margin-left:3px}
+.logo{display:inline-block;width:27px;height:26px;border:2px solid var(--ink);border-right:0;position:relative}
+.logo:after{content:"";position:absolute;right:0;top:-5px;height:32px;width:11px;border-left:3px solid var(--accent);border-right:2px solid var(--ink);background:var(--paper)}
+small,.note,footer{font-size:12px;color:var(--muted)}.dot{display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#467958}
+main{display:grid;grid-template-columns:minmax(0,1fr) 302px;gap:26px;padding:26px 0 20px}
+.tools{justify-content:space-between;margin-bottom:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:3px;background:#e8e7e1;border-radius:8px;padding:4px}
+.tabs button{border:0;padding:6px 16px;color:var(--muted);font-weight:520}
+.tabs [aria-pressed=true]{background:white;color:#181b18;box-shadow:0 1px 3px #0001}
+#tag{font-size:12px;color:var(--orange);font-weight:600}
+.viewer{background:#e4e2db;display:grid;place-items:center;border-radius:9px;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:68vh;width:100%;height:auto;object-fit:contain;touch-action:none;cursor:ew-resize}
+#tune{padding:16px 0 10px;display:grid;grid-template-columns:auto 1fr 50px;gap:18px;align-items:center}
+input[type=range]{width:100%;margin:0;accent-color:var(--ink);cursor:pointer}
+output{text-align:right;font:13px ui-monospace,monospace}
+#hint{min-height:22px;color:#575c56;font-size:13px;margin:0}
+aside{display:flex;flex-direction:column;gap:18px}
+h2{margin:0;font-size:15px;font-weight:650}
+.pick{position:relative;display:flex;align-items:center;gap:12px;padding:12px;background:white;margin-top:10px;overflow:hidden}
+.pick input{opacity:0;position:absolute;height:1px;width:1px;top:0;left:0}
+.pick i{font:600 16px ui-monospace,monospace;font-style:normal;width:36px;line-height:38px;text-align:center;background:#e5efe9;color:#235f55;border-radius:5px}
+#pickB i{color:#9b4426;background:#f8e7de}
+.pick div{flex:1;min-width:0}.pick strong,.pick small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.pick strong{font-size:13px;font-weight:550}.pick span{font-size:20px;margin-right:2px}
+.block{border-top:1px solid var(--line);padding-top:16px}
+#aspect{margin:10px 0 0;color:#276753;font-size:13px}#aspect.warn,#error{color:var(--orange)}
+#error:empty{display:none}
+#stats{font:500 24px/1.3 ui-monospace,monospace;margin:11px 0 4px}
+ol{margin:9px 0 0;padding:0;list-style:none;max-height:155px;overflow:auto}
+li{font:12px/1.6 ui-monospace,monospace;border-bottom:1px solid var(--line);padding:7px 0}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.link{padding:2px;border:none;color:var(--muted);font-size:12px}
+#mark{width:100%;margin-top:10px}#mark[aria-pressed=true]{color:#fff;background:var(--orange);border-color:var(--orange)}
+footer{border-top:1px solid var(--line);padding:18px 0 25px;flex-wrap:wrap}
+@media(max-width:930px){main{grid-template-columns:minmax(0,1fr) 254px;gap:18px}.tabs button{padding:6px 11px}}
+@media(max-width:760px){main{display:block;padding:15px 0}header{min-height:60px}aside{margin-top:18px;gap:14px}.brand{font-size:19px}.brand b{font-size:12px}.tools{margin-bottom:10px}.pick{padding:9px}.files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.pick i{width:24px;line-height:30px}.pick{gap:7px}.pick span{display:none}#tune{padding:12px 0;gap:10px}.tabs button{padding:6px 12px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="logo"></span>ViewPair<b>机位校对</b></div><small><span class="dot"></span>本地处理 · 离线可用</small></header>
+<main>
+<div>
+<div class="tools">
+<div class="tabs" role="group" aria-label="对比方式">
+<button data-mode="wipe" aria-pressed="true">滑动对比</button>
+<button data-mode="mix" aria-pressed="false">半透叠图</button>
+<button data-mode="edge" aria-pressed="false">轮廓对比</button>
+</div>
+<span id="tag">内置示例</span></div>
+<div class="viewer"><canvas id="view" width="1440" height="900" aria-label="图像比对画布"></canvas></div>
+<div id="tune"><label id="control" for="amount">分界位置</label><input type="range" min="0" max="100" value="50" id="amount"><output id="percent" for="amount">50%</output></div>
+<p id="hint" role="status"></p>
+<p id="error" role="alert"></p>
+</div>
+<aside>
+<div>
+<div class="row"><h2>对比图像</h2><button id="reset" class="link">恢复示例</button></div>
+<div class="files">
+<label class="pick" id="pickA"><i>A</i><div><strong id="nameA">原始模型</strong><small id="metaA"></small></div><span>＋</span><input aria-label="载入原图 A" id="inA" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label class="pick" id="pickB"><i>B</i><div><strong id="nameB">渲染结果</strong><small id="metaB"></small></div><span>＋</span><input aria-label="载入结果 B" id="inB" type="file" accept="image/jpeg,image/png,image/webp"></label>
+</div>
+<p id="aspect"></p>
+</div>
+<div class="block">
+<div class="row"><h2>对应点偏移</h2><button class="link" id="undo" disabled>撤销上一对</button></div>
+<div id="stats">— px</div>
+<div class="note" id="metrics">在两张图上各点一次同一个墙角，测量它在画面中的位置变化。</div>
+<button id="mark" aria-pressed="false">＋ 添加对应点</button>
+<ol id="list"></ol>
+</div>
+<div class="block">
+<div class="types"><button id="save" class="primary">导出对比图</button><button id="json">导出数据</button></div>
+</div>
+</aside>
+</main>
+<footer><span>点击或拖入 JPG、PNG、WebP · 更换图像会清空测点</span><span>ViewPair &nbsp; / &nbsp; 0.1.0</span></footer>
+<script id="geometry">
+'use strict';
+// Coordinates use the full, unwarped A frame. B is centred and scaled uniformly.
+function fitFrame(a,b) {
+  const scale=Math.min(a.w/b.w,a.h/b.h);
+  const w=b.w*scale,h=b.h*scale;
+  return {x:(a.w-w)/2,y:(a.h-h)/2,w,h,scale};
+}
+function normalizedPoint(p,frame) {
+  const x=(p.x-frame.x)/frame.w,y=(p.y-frame.y)/frame.h;
+  return (x<0||y<0||x>1||y>1)?null:{x,y};
+}
+function measure(a,b,ref,target) {
+  const f=fitFrame(ref,target);
+  const dx=f.x+b.x*f.w-a.x*ref.w,dy=f.y+b.y*f.h-a.y*ref.h;
+  return {a,b,dx,dy,distance:Math.hypot(dx,dy)};
+}
+function summary(points) {
+  if(!points.length) return {count:0,mean:null,max:null};
+  const ds=points.map(p=>p.distance);
+  return {count:ds.length,mean:ds.reduce((a,b)=>a+b,0)/ds.length,max:Math.max(...ds)};
+}
+// Sobel magnitudes, compressed to a byte. Ignore the outermost pixels.
+function outlines(rgba,w,h) {
+  const luma=new Uint8Array(w*h),out=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++) {
+    const k=i*4;
+    luma[i]=(54*rgba[k]+183*rgba[k+1]+19*rgba[k+2])>>8;
+  }
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++) {
+    const i=y*w+x,up=i-w,down=i+w;
+    const gx=luma[up+1]+2*luma[i+1]+luma[down+1]-luma[up-1]-2*luma[i-1]-luma[down-1];
+    const gy=luma[down-1]+2*luma[down]+luma[down+1]-luma[up-1]-2*luma[up]-luma[up+1];
+    out[i]=Math.min(255,(Math.abs(gx)+Math.abs(gy))>>1);
+  }
+  return out;
+}
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('view'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+function sheet(w,h) {
+  const c=document.createElement('canvas');c.width=w;c.height=h;return c;
+}
+// Synthetic one-point perspective. B moves a partition and the lamp, leaving other anchors fixed.
+function sample(b) {
+  const im=sheet(1440,900),c=im.getContext('2d');
+  const tone=(a,z)=>b?z:a;
+  function polygon(fill,...p){
+    c.beginPath();c.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);
+    c.closePath();c.fillStyle=fill;c.fill();
+    if(!b){c.lineWidth=2;c.strokeStyle='#52554e';c.stroke()}
+  }
+  const rect=(x,y,w,h,f)=>polygon(f,x,y,x+w,y,x+w,y+h,x,y+h);
+  function grad(x,y,endX,endY,first,last){
+    const g=c.createLinearGradient(x,y,endX,endY);g.addColorStop(0,first);g.addColorStop(1,last);return g;
+  }
+  const wall=tone('#e2e0d8',grad(310,500,1110,150,'#b5a58f','#f9eeda'));
+  rect(0,0,1440,900,wall);
+  polygon(tone('#f6f6f0','#e9dfcf'),0,0,1440,0,1090,185,350,185);
+  polygon(tone('#d4d3cc','#ae9f89'),0,0,350,185,350,625,0,900);
+  polygon(tone('#c8c9c3',grad(0,620,250,900,'#ada08b','#ddcfb7')),0,900,350,625,1090,625,1440,900);
+  for(let i=-2;i<=2;i++)polygon(tone('#b0b0aa','#ab9c83'),720+i*120,625,721+i*120,625,721+i*256,900,720+i*256,900);
+  polygon(tone('#fafaf5',grad(1200,20,1340,670,'#c3d6d1','#fcf1dd')),1090,185,1440,0,1440,900,1090,625);
+  polygon(tone('#dbded8','#bdc4a9'),1090,445,1210,398,1310,425,1440,345,1440,900,1090,625);
+  for(const x of [1090,1190,1330,1428]){
+    const d=x-1090;rect(x,185-d*.528,12,440+d*1.31,tone('#777973','#514e46'));
+  }
+  polygon('#77776a',1090,620,1440,890,1440,900,1090,630);
+  if(b)polygon('#fff2c873',1098,634,1422,883,350,900,705,680);
+  const end=b?993:948;
+  rect(end,185,1090-end,440,tone('#dad7d0','#8e7357'));
+  for(let x=end+11;x<1090;x+=14)rect(x,185,1.5,440,tone('#b7b4ae','#745d45'));
+  rect(440,240,221,240,tone('#cccac4','#6b5144'));
+  rect(446,246,209,228,tone('#fbfbf8','#edd9b6'));
+  rect(475,278,92,161,tone('#e4e1d9','#aa5c32'));
+  c.fillStyle=tone('#bdc1b8','#4e5041');c.beginPath();c.arc(570,351,61,0,Math.PI*2);c.fill();
+  const lamp=b?880:845;
+  rect(lamp,117,3,211,tone('#60635e','#544a3f'));
+  polygon(tone('#a6a9a3','#504737'),lamp-35,314,lamp+35,314,lamp+82,359,lamp-82,359);
+  rect(lamp-73,359,146,5,tone('#fdfdf8','#fff4cd'));
+  polygon(tone('#e8e6df','#c7b89e'),358,656,974,656,1225,855,122,855);
+  const textile=tone('#f3f2ed',grad(450,520,530,710,'#ede3cb','#b29f84'));
+  rect(378,538,536,130,tone('#989a95','#766356'));
+  rect(390,492,250,110,textile);rect(646,492,250,110,textile);
+  polygon(textile,391,580,897,580,956,642,327,642);
+  rect(327,642,629,55,tone('#d0d0ca','#aa987d'));
+  for(const x of [320,890])rect(x,554,72,135,textile);
+  for(const x of [539,801])rect(x,714,16,81,tone('#969790','#5b4839'));
+  rect(497,695,362,36,tone('#b9b8b0','#6b503c'));
+  polygon(tone('#dbd8ce','#906c4f'),538,653,812,653,859,695,497,695);
+  rect(633,665,97,14,tone('#eeeeeb','#e1d7be'));
+  return {im,w:im.width,h:im.height,name:b?'示例 · 渲染图':'示例 · 模型图',demo:true};
+}
+let A,B,F,points=[],mode='wipe',marking=false,pending=null,edges=null,drag=false;
+const historyToken={A:0,B:0};
+const levels={wipe:50,mix:50,edge:18};
+const labels={wipe:'分界位置',mix:'B 不透明度',edge:'过滤弱边缘'};
+const fmt=n=>n.toFixed(1);
+const signed=n=>(n>0?'+':'')+fmt(n);
+function frame(){
+  const k=Math.min(1,2200/Math.max(A.w,A.h));
+  const w=Math.max(1,Math.round(A.w*k)),h=Math.max(1,Math.round(A.h*k));
+  canvas.width=w;canvas.height=h;
+  canvas.style.width='min(100%, '+(68*w/h)+'vh)';
+  F=fitFrame(A,B);edges=null;points=[];pending=null;marking=false;
+  for(const [id,s] of [['A',A],['B',B]]){
+    $('name'+id).textContent=s.name;
+    $('meta'+id).textContent=s.w+' × '+s.h+' px';
+  }
+  $('tag').textContent=A.demo&&B.demo?'内置示例':A.demo?'A 仍为示例':B.demo?'B 仍为示例':'自选图像';
+  const same=A.w*B.h===B.w*A.h;
+  $('aspect').classList.toggle('warn',!same);
+  $('aspect').textContent=same?'宽高比一致 · 以 A 为测量基准':'宽高比不同 · B 等比居中，灰边不参与选点';
+  $('error').textContent='';refresh();
+}
+function base(b){
+  const w=canvas.width,h=canvas.height;
+  ctx.fillStyle='#dddcd7';ctx.fillRect(0,0,w,h);
+  if(!b)ctx.drawImage(A.im,0,0,w,h);
+  else ctx.drawImage(B.im,F.x*w/A.w,F.y*h/A.h,F.w*w/A.w,F.h*h/A.h);
+}
+function edgeView(){
+  const w=canvas.width,h=canvas.height;
+  if(!edges)edges=[false,true].map(b=>{
+    base(b);return outlines(ctx.getImageData(0,0,w,h).data,w,h);
+  });
+  const img=ctx.createImageData(w,h),d=img.data,t=levels.edge*2.54;
+  for(let i=0;i<w*h;i++){
+    const a=edges[0][i]>t?edges[0][i]:0,b=edges[1][i]>t?edges[1][i]:0;
+    d[i*4]=23+b*.9;d[i*4+1]=29+a*.68+b*.17;d[i*4+2]=32+a*.8+b*.06;d[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+function render(){
+  const w=canvas.width,h=canvas.height,v=levels[mode]/100;
+  const unit=Math.max(.2,Math.min(w/790,h/380));
+  if(marking)base(Boolean(pending));
+  else if(mode==='edge')edgeView();
+  else{
+    base(false);ctx.save();
+    if(mode==='wipe'){ctx.beginPath();ctx.rect(w*v,0,w*(1-v),h);ctx.clip()}
+    else ctx.globalAlpha=v;
+    base(true);ctx.restore();
+    if(mode==='wipe'){
+      ctx.fillStyle='#fff';ctx.fillRect(w*v-unit,0,unit*2,h);
+      ctx.beginPath();ctx.arc(w*v,h*.5,15*unit,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#272b26';ctx.font='bold '+(14*unit)+'px sans-serif';ctx.textAlign='center';
+      ctx.fillText('‹  ›',w*v,h*.5+4*unit);
+    }
+  }
+  for(const [i,p] of points.entries()){
+    const x=p.a.x*w,y=p.a.y*h,tx=x+p.dx*w/A.w,ty=y+p.dy*h/A.h;
+    ctx.lineWidth=2*unit;ctx.strokeStyle='#222';
+    if(!marking){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke()}
+    function pin(px,py,color,size){
+      ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,size*unit,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    if(!marking||!pending)pin(x,y,'#73ece6',5);
+    if(!marking||pending)pin(tx,ty,'#ff8d52',3);
+    ctx.font='bold '+(13*unit)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
+    const labelX=(marking&&pending?tx:x),labelY=(marking&&pending?ty:y)-10*unit;
+    ctx.strokeText(i+1,labelX,labelY);ctx.fillText(i+1,labelX,labelY);
+  }
+}
+function refresh(){
+  document.querySelectorAll('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',String(!marking&&el.dataset.mode===mode)));
+  $('amount').value=levels[mode];$('amount').disabled=marking;
+  $('control').textContent=labels[mode];$('percent').textContent=levels[mode]+'%';
+  $('mark').textContent=marking?'取消选点':'＋ 添加对应点';$('mark').setAttribute('aria-pressed',String(marking));
+  $('undo').disabled=marking||!points.length;$('save').disabled=marking;
+  canvas.style.cursor=marking?'crosshair':mode==='wipe'?'ew-resize':'default';
+  $('hint').textContent=marking?(pending?'第 2 步 · 在 B 图点击相同位置，例如同一个窗框角点。':'第 1 步 · 在 A 图点击一个清晰的结构角点。'):
+    {wipe:'左右拖动分界线，左侧是 A，右侧是 B。',mix:'调整透明度，观察门框、柜体和墙角是否出现重影。',edge:'青色为 A，橙色为 B，浅色为重合边缘。材质和阴影也会产生轮廓。'}[mode];
+  const s=summary(points);
+  $('stats').textContent=(s.count?fmt(s.mean):'—')+' px';
+  $('metrics').textContent=s.count?s.count+' 对测点的平均位移 · 最大 '+fmt(s.max)+' px。正值向右、向下。':'在两张图上各点一次同一个墙角，测量它在画面中的位置变化。';
+  $('list').replaceChildren(...points.map((p,i)=>{
+    const item=document.createElement('li');
+    item.textContent=(i+1)+' · Δx '+signed(p.dx)+'   Δy '+signed(p.dy)+'   '+fmt(p.distance)+' px';return item;
+  }));render();
+}
+function demo(){
+  historyToken.A++;historyToken.B++;A=sample(false);B=sample(true);mode='wipe';levels.wipe=50;frame();
+}
+async function loadFile(file,slot){
+  if(!file)return;
+  const token=++historyToken[slot];
+  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>50*1024*1024){
+    $('error').textContent='请选择 50 MB 以内的 JPG、PNG 或 WebP。';return;
+  }
+  const url=URL.createObjectURL(file);
+  try{
+    const im=new Image();im.src=url;await im.decode();
+    if(token!==historyToken[slot])return;
+    const w=im.naturalWidth,h=im.naturalHeight;
+    if(w*h>48000000||Math.min(w,h)<16||Math.max(w/h,h/w)>20)throw new Error();
+    const entry={im,w,h,name:file.name,demo:false};
+    if(slot==='A')A=entry;else B=entry;frame();
+  }catch{
+    if(token===historyToken[slot])$('error').textContent='无法载入。请检查文件完整性，单边至少 16 px，长短边比例不超过 20，最大 4800 万像素。';
+  }finally{URL.revokeObjectURL(url)}
+}
+for(const slot of ['A','B']){
+  const input=$('in'+slot),area=$('pick'+slot);
+  input.onchange=()=>{loadFile(input.files[0],slot);input.value=''};
+  area.ondragover=e=>{e.preventDefault();area.classList.add('over')};
+  area.ondragleave=()=>area.classList.remove('over');
+  area.ondrop=e=>{e.preventDefault();area.classList.remove('over');loadFile(e.dataTransfer.files[0],slot)};
+}
+for(const el of document.querySelectorAll('[data-mode]'))el.onclick=()=>{
+  marking=false;pending=null;mode=el.dataset.mode;refresh();
+};
+$('reset').onclick=demo;
+$('mark').onclick=()=>{marking=!marking;pending=null;$('error').textContent='';refresh()};
+$('undo').onclick=()=>{points.pop();refresh()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&marking)$('mark').click()});
+$('amount').oninput=e=>{levels[mode]=Number(e.target.value);$('percent').textContent=levels[mode]+'%';render()};
+function position(e){
+  const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*A.w,y:(e.clientY-r.top)/r.height*A.h};
+}
+function moveLine(e){
+  levels.wipe=Math.max(0,Math.min(100,Math.round(100*position(e).x/A.w)));
+  $('amount').value=levels.wipe;$('percent').textContent=levels.wipe+'%';render();
+}
+canvas.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  if(marking){
+    const pos=position(e);
+    if(!pending)pending={x:pos.x/A.w,y:pos.y/A.h};
+    else{
+      const p=normalizedPoint(pos,F);
+      if(!p){$('error').textContent='这里是灰边，请在 B 图内容内选点。';return}
+      points.push(measure(pending,p,A,B));pending=null;marking=false;$('error').textContent='';
+    }
+    refresh();
+  }else if(mode==='wipe'){drag=true;canvas.setPointerCapture(e.pointerId);moveLine(e)}
+};
+canvas.onpointermove=e=>{if(drag&&e.isPrimary)moveLine(e)};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>drag=false;
+function download(blob,name){
+  if(!blob){$('error').textContent='导出失败，请尝试使用尺寸更小的图像。';return}
+  const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$('save').onclick=()=>canvas.toBlob(blob=>download(blob,'viewpair-'+mode+'.png'));
+$('json').onclick=()=>{
+  const dims=s=>({width:s.w,height:s.h,demo:s.demo});
+  const data={version:1,reference:dims(A),target:dims(B),targetInReference:F,
+    units:'A pixels, right/down positive; a and b normalized in each image',
+    mode,level:levels[mode],summary:summary(points),points};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'viewpair.json');
+};
+demo();
+</script>
+</body>
+</html>
